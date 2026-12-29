@@ -2,7 +2,7 @@
 
 > Docker base-image for headless [Kivy](https://kivy.org/) applications on a [Raspberry Pi](https://www.raspberrypi.org/)
 
-To run Kivy applications without an X server on the Raspberry Pi, the SDL libraries need to be re-compiled.
+This image builds SDL with KMSDRM and OpenGL ES support to run Kivy directly on a Linux display without an X11 or Wayland server. It uses the dependency build script from the pinned Kivy release with a small patch to select the graphics backends.
 
 This image contains the necessary dependencies and matching SDL libraries to run a Kivy app without a graphics environment (headless).
 
@@ -14,7 +14,7 @@ This image contains the necessary dependencies and matching SDL libraries to run
 This image is intended to be used as a base-image for Kivy applications:
 
 ```
-FROM: mrtux/kivy-rpi-headless:2.1-bookworm
+FROM mrtux/kivy-rpi-headless:2.3.1-bookworm-1
 ```
 
 ### Requirements
@@ -25,14 +25,12 @@ Especially Kivy has been compiled with regard the SDL libraries, so it should no
 The following requirements are safe and will match the installation in the container:
 ```
 Cython==0.29.37
-Kivy==2.1.0
+Kivy==2.3.1
 ```
 
-To be a bit more flexible, the patch version can be omitted:
-```
-Cython~=0.29
-Kivy~=2.1
-```
+Keep Kivy pinned to the installed version to avoid replacing the custom build. The example image tag assumes a release has been published. For direct display access, the container needs access to the host DRM and input devices; set `SDL_VIDEODRIVER=kmsdrm` if explicit driver selection is needed.
+
+The build checks that Kivy links to the bundled SDL and that KMSDRM is present without X11 or Wayland. A physical display and touch test on the target Raspberry Pi is still required.
 
 ## Maintainers
 
