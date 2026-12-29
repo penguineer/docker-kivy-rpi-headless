@@ -3,7 +3,7 @@ MAINTAINER Stefan Haun <mail@tuxathome.de>
 
 RUN apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y \
-    wget \
+    wget curl patch ninja-build \
     build-essential \
     cmake \
     git \
@@ -22,46 +22,32 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 
-RUN wget https://github.com/libsdl-org/SDL/releases/download/release-2.30.2/SDL2-2.30.2.tar.gz \
-    && tar -zxvf SDL2-2.30.2.tar.gz \
-    && cd SDL2-2.30.2 \
-    && ./configure --enable-video-kmsdrm --disable-video-opengl --disable-video-x11 \
-    && make -j$(nproc) \
-    && make install \
-    && cd .. \
-    && rm -rf SDL2-2.30.2 SDL2-2.30.2.tar.gz
+# Use the dependency recipe from the same Kivy release as the Python package.
+# Pin the tag's resolved commit as well, so moving the tag cannot change the build.
+ARG KIVY_VERSION=2.3.1
+ARG KIVY_COMMIT=20d74dcd30f143abbd1aa94c76bafc5bd934d5bd
+ENV KIVY_DEPS_ROOT=/opt/kivy/kivy-dependencies
+ENV PKG_CONFIG_PATH=/opt/kivy/kivy-dependencies/dist/lib/pkgconfig:/opt/kivy/kivy-dependencies/dist/lib64/pkgconfig
+COPY patches/kivy-2.3.1-direct-kmsdrm.patch /tmp/kivy-direct-kmsdrm.patch
 
-RUN wget https://github.com/libsdl-org/SDL_image/releases/download/release-2.8.2/SDL2_image-2.8.2.tar.gz \
-    && tar -zxvf SDL2_image-2.8.2.tar.gz \
-    && cd SDL2_image-2.8.2 \
-    && mkdir build && cd build \
-    && cmake .. -DCMAKE_BUILD_TYPE=Release \
-    && cmake --build . -j$(nproc) \
-    && cmake --install . \
-    && cd ../.. \
-    && rm -rf SDL2_image-2.8.2 SDL2_image-2.8.2.tar.gz
+RUN mkdir -p /opt/kivy/tools \
+    && cd /opt/kivy \
+    && curl --fail --location --retry 3 \
+        "https://raw.githubusercontent.com/kivy/kivy/$KIVY_COMMIT/tools/build_linux_dependencies.sh" \
+        -o tools/build_linux_dependencies.sh \
+    && patch --batch --fuzz=0 -p1 < /tmp/kivy-direct-kmsdrm.patch \
+    && bash tools/build_linux_dependencies.sh \
+    && printf '%s\n' "$KIVY_DEPS_ROOT/dist/lib" "$KIVY_DEPS_ROOT/dist/lib64" \
+        > /etc/ld.so.conf.d/kivy-dependencies.conf \
+    && ldconfig \
+    && rm -rf "$KIVY_DEPS_ROOT/build" "$KIVY_DEPS_ROOT/download" \
+        /opt/kivy/tools /tmp/kivy-direct-kmsdrm.patch
 
-RUN wget https://github.com/libsdl-org/SDL_mixer/releases/download/release-2.8.0/SDL2_mixer-2.8.0.tar.gz \
-    && tar -zxvf SDL2_mixer-2.8.0.tar.gz \
-    && cd SDL2_mixer-2.8.0 \
-    && mkdir build && cd build \
-    && cmake .. -DCMAKE_BUILD_TYPE=Release -DSDL2MIXER_MIDI_FLUIDSYNTH=OFF \
-    && cmake --build . -j$(nproc) \
-    && cmake --install . \
-    && cd ../.. \
-    && rm -rf SDL2_mixer-2.8.0 SDL2_mixer-2.8.0.tar.gz
+RUN python3 -m pip install Cython==0.29.37 --no-input --no-cache-dir \
+    && KIVY_RPI_VERSION=3 python3 -m pip install "kivy[base]==$KIVY_VERSION" \
+        --no-binary kivy --no-input --no-cache-dir
 
-RUN wget https://github.com/libsdl-org/SDL_ttf/releases/download/release-2.22.0/SDL2_ttf-2.22.0.tar.gz \
-    && tar -zxvf SDL2_ttf-2.22.0.tar.gz \
-    && cd SDL2_ttf-2.22.0 \
-    && mkdir build && cd build \
-    && cmake .. -DCMAKE_BUILD_TYPE=Release \
-    && cmake --build . -j$(nproc) \
-    && cmake --install . \
-    && cd ../.. \
-    && rm -rf SDL2_ttf-2.22.0 SDL2_ttf-2.22.0.tar.gz
-
-RUN ldconfig
-
-RUN python3 -m pip install Cython==0.29.37 --no-input --no-cache-dir
-RUN KIVY_RPI_VERSION=3 python3 -m pip install "kivy[base]==2.1.0" --no-binary kivy --no-input --no-cache-dir
+# Check the actual installed SDL binary and Kivy extension, not just CMake options.
+COPY tests/check-sdl.py /tmp/check-sdl.py
+RUN python3 /tmp/check-sdl.py \
+    && rm /tmp/check-sdl.py
