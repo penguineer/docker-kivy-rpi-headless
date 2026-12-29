@@ -1,0 +1,17 @@
+--- a/tools/build_linux_dependencies.sh
++++ b/tools/build_linux_dependencies.sh
+@@ -71,9 +71,14 @@
+ echo "-- Build SDL2"
+ pushd $MANYLINUX__SDL2__FOLDER
+   cmake -S . -B build \
+           -DCMAKE_INSTALL_PREFIX=../../dist \
+           -DCMAKE_BUILD_TYPE=Release \
++          -DSDL_KMSDRM=ON \
++          -DSDL_X11=OFF \
++          -DSDL_WAYLAND=OFF \
++          -DSDL_OPENGL=OFF \
++          -DSDL_OPENGLES=ON \
+           -GNinja
+   cmake --build build/ --config Release --verbose --parallel
+   cmake --install build/ --config Release
+ popd
