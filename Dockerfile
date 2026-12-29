@@ -30,13 +30,18 @@ ENV KIVY_DEPS_ROOT=/opt/kivy/kivy-dependencies
 ENV PKG_CONFIG_PATH=/opt/kivy/kivy-dependencies/dist/lib/pkgconfig:/opt/kivy/kivy-dependencies/dist/lib64/pkgconfig
 COPY patches/kivy-2.3.1-direct-kmsdrm.patch /tmp/kivy-direct-kmsdrm.patch
 
+# Activate upstream Raspberry Pi NEON and libwebp workarounds for armhf only.
 RUN mkdir -p /opt/kivy/tools \
     && cd /opt/kivy \
     && curl --fail --location --retry 3 \
         "https://raw.githubusercontent.com/kivy/kivy/$KIVY_COMMIT/tools/build_linux_dependencies.sh" \
         -o tools/build_linux_dependencies.sh \
     && patch --batch --fuzz=0 -p1 < /tmp/kivy-direct-kmsdrm.patch \
-    && bash tools/build_linux_dependencies.sh \
+    && if [ "$(dpkg --print-architecture)" = "armhf" ]; then \
+        KIVY_CROSS_PLATFORM=rpi bash tools/build_linux_dependencies.sh; \
+    else \
+        bash tools/build_linux_dependencies.sh; \
+    fi \
     && printf '%s\n' "$KIVY_DEPS_ROOT/dist/lib" "$KIVY_DEPS_ROOT/dist/lib64" \
         > /etc/ld.so.conf.d/kivy-dependencies.conf \
     && ldconfig \
