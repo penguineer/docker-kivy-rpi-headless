@@ -25,5 +25,7 @@ sdl.SDL_GetVideoDriver.argtypes = [ctypes.c_int]
 sdl.SDL_GetVideoDriver.restype = ctypes.c_char_p
 drivers = {sdl.SDL_GetVideoDriver(i).decode() for i in range(sdl.SDL_GetNumVideoDrivers())}
 print("SDL video drivers:", sorted(drivers))
+# SDL 2.30.7 reports KMSDRM in uppercase; normalize all driver names.
+drivers = {driver.casefold() for driver in drivers}
 assert "kmsdrm" in drivers, drivers
 assert not drivers.intersection({"x11", "wayland"}), drivers
